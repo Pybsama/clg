@@ -21,19 +21,24 @@ func NewChangelogFile(dir string, marker string) ChangelogFile {
 	}
 }
 
-func (f ChangelogFile) AddRelease(release Markdownable) (string, error) {
+type ReleasePreview struct {
+	Markdown  string
+	Changelog string
+}
+
+func (f ChangelogFile) PreviewRelease(release Markdownable) (ReleasePreview, error) {
 	log, err := f.Read()
 	if err != nil {
-		return "", err
+		return ReleasePreview{}, err
 	}
 
 	if f.Marker != "" && !strings.Contains(log, f.Marker) {
-		return "", fmt.Errorf(`Marker "%s" is missing in CHANGELOG.md`, f.Marker)
+		return ReleasePreview{}, fmt.Errorf(`Marker "%s" is missing in CHANGELOG.md`, f.Marker)
 	}
 
 	md, err := release.Markdown()
 	if err != nil {
-		return "", err
+		return ReleasePreview{}, err
 	}
 
 	if f.Marker == "" {
@@ -42,7 +47,16 @@ func (f ChangelogFile) AddRelease(release Markdownable) (string, error) {
 		log = strings.Replace(log, f.Marker, f.Marker+"\n\n"+md+"\n", 1)
 	}
 
-	return md, f.Write(strings.TrimSpace(log) + "\n")
+	return ReleasePreview{Markdown: md, Changelog: strings.TrimSpace(log) + "\n"}, nil
+}
+
+func (f ChangelogFile) AddRelease(release Markdownable) (string, error) {
+	preview, err := f.PreviewRelease(release)
+	if err != nil {
+		return "", err
+	}
+
+	return preview.Markdown, f.Write(preview.Changelog)
 }
 
 func (f ChangelogFile) Read() (string, error) {

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 )
 
 type releaseCmdState struct {
+	preview            bool
 	marker             string
 	timezone           string
 	issueDisplayPrefix string
@@ -25,7 +27,7 @@ func NewReleaseCmd(app *App) *cobra.Command {
 		Short: "Add a new release to the changelog",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return addRelease(app, args, state)
+			return addRelease(app, args, state, cmd.OutOrStdout())
 		},
 	}
 
@@ -61,10 +63,17 @@ func NewReleaseCmd(app *App) *cobra.Command {
 		"issue pattern",
 	)
 
+	releaseCmd.Flags().BoolVar(
+		&state.preview,
+		"preview",
+		false,
+		"print the updated CHANGELOG.md without writing it or removing entries",
+	)
+
 	return releaseCmd
 }
 
-func addRelease(app *App, args []string, state *releaseCmdState) error {
+func addRelease(app *App, args []string, state *releaseCmdState, out io.Writer) error {
 	location, err := time.LoadLocation(state.timezone)
 	if err != nil {
 		return fmt.Errorf("invalid timezone %q: %w", state.timezone, err)
@@ -76,6 +85,10 @@ func addRelease(app *App, args []string, state *releaseCmdState) error {
 	}
 
 	if len(entryFiles) < 1 {
+		if state.preview {
+			return nil
+		}
+
 		return output.PrintSuccess("No changelog entries. Nothing to release.")
 	}
 
@@ -98,6 +111,15 @@ func addRelease(app *App, args []string, state *releaseCmdState) error {
 	}
 
 	changelogFile := changelog.NewChangelogFile(app.rootDir, state.marker)
+	if state.preview {
+		preview, err := changelogFile.PreviewRelease(release)
+		if err != nil {
+			return err
+		}
+
+		_, err = io.WriteString(out, preview.Changelog)
+		return err
+	}
 
 	markdown, err := changelogFile.AddRelease(release)
 	if err != nil {
