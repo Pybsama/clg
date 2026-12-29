@@ -105,16 +105,16 @@ func addRelease(app *App, args []string, state *releaseCmdState) error {
 		return err
 	}
 
-	changelogFile := changelog.NewChangelogFile(app.rootDir, state.marker)
-
 	if state.preview {
-		preview, err := changelogFile.PreviewRelease(release)
+		md, err := release.Markdown()
 		if err != nil {
 			return err
 		}
 
-		return output.PrintSuccess(preview.Markdown)
+		return output.PrintSuccess(md)
 	}
+
+	changelogFile := changelog.NewChangelogFile(app.rootDir, state.marker)
 
 	markdown, err := changelogFile.AddRelease(release)
 	if err != nil {

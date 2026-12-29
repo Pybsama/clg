@@ -1,7 +1,6 @@
 package changelog
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 
@@ -45,11 +44,12 @@ func (s EntryStore) UnreleasedEntries() ([]ChangelogEntry, error) {
 }
 
 func (s EntryStore) UnreleasedEntryFiles() ([]ChangelogEntryFile, error) {
-	dir := s.unreleasedDir()
-	dirEntries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return []ChangelogEntryFile{}, nil
+	dir, err := s.unreleasedDir()
+	if err != nil {
+		return nil, err
 	}
+
+	dirEntries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -90,8 +90,8 @@ func (s EntryStore) Write(entry ChangelogEntry) (string, error) {
 		return "", err
 	}
 
-	dir := s.unreleasedDir()
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	dir, err := s.unreleasedDir()
+	if err != nil {
 		return "", err
 	}
 
@@ -106,6 +106,12 @@ func (s EntryStore) Write(entry ChangelogEntry) (string, error) {
 	return path, nil
 }
 
-func (s EntryStore) unreleasedDir() string {
-	return filepath.Join(s.rootDir, "changelogs", "unreleased")
+func (s EntryStore) unreleasedDir() (string, error) {
+	pathDir := filepath.Join(s.rootDir, "changelogs", "unreleased")
+
+	if err := os.MkdirAll(pathDir, 0755); err != nil {
+		return "", err
+	}
+
+	return pathDir, nil
 }
