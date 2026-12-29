@@ -66,7 +66,7 @@ func NewReleaseCmd(app *App) *cobra.Command {
 		&state.preview,
 		"preview",
 		false,
-		"print the updated CHANGELOG.md without writing it or removing entries",
+		"print the release without writing it or removing entries",
 	)
 
 	return releaseCmd
